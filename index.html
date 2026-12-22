@@ -1,0 +1,43 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banco Acisep</title>
+<style>
+body{margin:0;padding:10px;font:14px system-ui,sans-serif;background:#0d3b2e;color:#17231f}main{max-width:720px;margin:auto}
+.p{background:#fff;border-radius:6px;padding:10px;margin:8px 0}h1{color:#f2c14e;font-family:Georgia,serif;text-align:center}
+button,input,select{font:inherit;padding:9px;margin:3px;border:1px solid #0d3b2e;border-radius:5px}button{background:#f2c14e;font-weight:600}button.s{background:#fff;padding:5px}
+#t{display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(11,1fr);aspect-ratio:1;gap:1px;background:#17231f;border:2px solid #f2c14e}
+.c{background:#eef4ea;border:0;border-radius:0;margin:0;padding:0;overflow:hidden;font-size:clamp(5px,1.3vw,9px);line-height:1.1;position:relative;font-weight:400}
+.f{height:5px}.pe{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:inset -2px -2px 3px #0008}
+.dourado{background:#e0aa1f}.prateado{background:#b8c0c8}.azul{background:#1976d2}
+#m{grid-area:2/2/11/11;background:#dcebd5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:bold 5vw Georgia,serif;color:#0d3b2e}
+@media(min-width:720px){#m{font-size:36px}}#m img{max-width:50%;max-height:35%}
+</style><main id="app"></main>
+<script>
+const app=document.getElementById('app'),G=['#7a4a21','#8fd0f0','#d9488b','#f08a24','#d32f2f','#f5d000','#2e8b47','#1d3c8f'];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const conv=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
+let eu=null,s,ver=null;try{eu=JSON.parse(localStorage.acisep)}catch{}
+async function post(rota,d){const r=await fetch(rota,{method:'POST',body:JSON.stringify(d)}),j=await r.json();if(!r.ok)alert(j.erro);return r.ok&&j}
+function inicio(){app.innerHTML=`<h1>Banco Acisep</h1><div class="p"><input id="n" placeholder="Seu nome" maxlength="16"><select id="cor"><option value="dourado">Peão dourado</option><option value="prateado">Peão prateado</option><option value="azul">Peão azul</option></select><br>
+<button onclick="abre('/criar')">Criar partida</button><br><input id="cd" placeholder="Código" value="${esc(conv)}"><button onclick="abre('/entrar')">Entrar em partida</button></div>
+<details class="p"><summary>Como jogar</summary>São 3 jogadores, com $ 1.500 cada. Compre ruas, complete um grupo para construir e cobre aluguel. Vence quem não falir. Toque numa casa do tabuleiro para ver o título.</details>`}
+async function abre(rota){const r=await post(rota,{nome:n.value,cor:cor.value,sala:cd.value});if(r){eu=r;try{localStorage.acisep=JSON.stringify(r)}catch{}liga()}}
+function liga(){const e=new EventSource(`/eventos?sala=${eu.sala}&t=${eu.token}`);e.onmessage=m=>{s=JSON.parse(m.data);tela()};e.onerror=()=>{if(e.readyState==2){eu=null;inicio()}}}
+const act=(a,x)=>post('/acao',{sala:eu.sala,token:eu.token,a,x});
+const bt=(a,t,x,c='')=>`<button class="${c}" onclick="act('${a}',${x??null})">${t}</button>`;
+const pos=i=>i<=10?[11,11-i]:i<=20?[21-i,1]:i<=30?[1,i-19]:[i-29,11];
+function titulo(i){const c=s.B[i],p=s.props[i];if(!c.p)return`<b>${c.n}</b>`;
+ return`<div class="f" style="background:${G[c.g]||'#555'}"></div><b>${c.n}</b><br>Compra $ ${c.p}, hipoteca $ ${c.p/2}<br>${c.t=='rua'?`Aluguel: $ ${c.a[0]}. Com 1 a 4 casas: ${c.a.slice(1,5).join(', ')}. Hotel: ${c.a[5]}.<br>Construção $ ${c.c}`:c.t=='est'?'Aluguel: 25, 50, 100 ou 200':'Aluguel: dados × 4, ou × 10 com as duas'}<br>${p?`Dono: ${esc(s.j[p.d].nome)}${p.hip?' (hipotecada)':''}`:'Disponível'}`}
+function tela(){const me=s.j[eu.i],minha=s.vez==eu.i&&!['espera','acabou'].includes(s.fase);
+ if(s.fase=='espera'){app.innerHTML=`<h1>Sala ${s.cod}</h1><div class="p">Convite: <b>${location.origin}/?sala=${s.cod}</b></div><div class="p">${s.j.map(p=>`<p><i class="pe ${p.cor}"></i> ${esc(p.nome)}: ${p.on?'conectado':'desconectado'}, ${p.pronto?'pronto':'aguardando'}</p>`).join('')}${bt('pronto',me.pronto?'Cancelar pronto':'Estou pronto')}</div>`;return}
+ let a='';if(minha){if(s.dev)a=(me.s>=s.dev.v?bt('pagar','Pagar $ '+s.dev.v):`Dívida de $ ${s.dev.v}. Levante dinheiro nas suas propriedades. `)+bt('falir','Declarar falência');
+  else if(s.fase=='rolar')a=bt('rolar','Lançar dados')+(me.preso?bt('fianca','Pagar fiança $ 50')+(me.cartas.some(n=>s.cartasTxt[n].startsWith('Saia'))?bt('cartaSair','Usar carta de saída'):''):'');
+  else if(s.fase=='comprar'){const c=s.B[me.pos];a=titulo(me.pos)+'<br>'+(me.s>=c.p?bt('comprar','Comprar'):'')+(me.cartas.some(n=>s.cartasTxt[n].startsWith('Compra'))?bt('compraLivre','Usar Compra livre'):'')+bt('recusar','Não comprar')}
+  else a=bt('fim',s.dupla&&!me.preso?'Jogar novamente':'Finalizar turno')}
+ app.innerHTML=`<div id="t">${s.B.map((c,i)=>{const p=s.props[i],[r,k]=pos(i);return`<button class="c" style="grid-area:${r}/${k}" onclick="ver=${i};tela()"><div class="f" style="background:${G[c.g]||'transparent'}"></div>${c.n.replace(/^(Rua|Avenida|Estação) /,'').replace('Companhia de ','')}<br>${p?`<i class="pe ${s.j[p.d].cor}" style="border-radius:0"></i>${p.h==5?'🏨':'🏠'.repeat(p.h)}<br>`:''}${s.j.map(q=>q.pos==i&&!q.falido?`<i class="pe ${q.cor}"></i>`:'').join('')}</button>`}).join('')}
+ <div id="m"><img src="/logo.png" alt="" onerror="this.remove()">BANCO ACISEP<small>Cianorte, Paraná</small><div>🎲 ${s.dados.join(' + ')}</div></div></div>
+ ${ver!=null?`<div class="p">${titulo(ver)}</div>`:''}${s.carta?`<div class="p"><b>Sorte ou Revés:</b> ${s.carta}</div>`:''}
+ <div class="p">${s.fase=='acabou'?`<h2>${esc(s.log[0])}</h2><button onclick="localStorage.removeItem('acisep');location.href='/'">Voltar ao menu</button>`:minha?a:'Vez de '+esc(s.j[s.vez].nome)}</div>
+ <div class="p">${s.j.map((p,i)=>`<p>${s.vez==i?'▶ ':''}<i class="pe ${p.cor}"></i> <b>${esc(p.nome)}</b> $ ${p.s}${p.preso?', preso':''}${p.falido?', falido':''}${p.on?'':', desconectado'}</p>`).join('')}</div>
+ <details class="p" open><summary>Minhas propriedades</summary>${Object.entries(s.props).filter(([,p])=>p.d==eu.i).map(([i,p])=>`<p><b>${s.B[i].n}</b> ${p.hip?'(hipotecada) ':''}<br>${s.B[i].t=='rua'?bt('construir','Construir',i,'s')+bt('vender','Vender',i,'s'):''}${p.hip?bt('quitar','Quitar hipoteca',i,'s'):bt('hipotecar','Hipotecar',i,'s')}</p>`).join('')||'Nenhuma ainda.'}</details>
+ <details class="p"><summary>Histórico</summary>${s.log.map(l=>`<div>${esc(l)}</div>`).join('')}</details>`}
+eu&&(!conv||conv==eu.sala)?liga():inicio();
+</script></html>
